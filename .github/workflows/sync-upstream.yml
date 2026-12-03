@@ -1,0 +1,41 @@
+name: Sync upstream mirror branch
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    name: Mirror upstream main to upstream branch
+    if: >-
+      github.repository == 'mbledkowski/rust-node-container-hoggium' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # A push from a shallow checkout can reject valid upstream history.
+          fetch-depth: 0
+
+      - name: Fast-forward the upstream mirror
+        run: |
+          # Clear checkout's credentials for the public upstream fetch.
+          git -c http.https://github.com/.extraheader= fetch --no-tags --no-recurse-submodules \
+            https://github.com/PostHog/rust-node-container.git refs/heads/main
+          git push --no-follow-tags origin FETCH_HEAD:refs/heads/upstream
